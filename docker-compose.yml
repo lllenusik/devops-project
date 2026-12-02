@@ -1,0 +1,182 @@
+
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "8080:8080"
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    command:
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+      - "--log.level=INFO"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+
+    networks:
+      - proxy
+
+  website:
+    image: nginx:alpine
+    container_name: website
+    restart: unless-stopped
+
+    volumes:
+      - ./website:/usr/share/nginx/html:ro
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.website.rule=Host(`info.localhost`)"
+      - "traefik.http.routers.website.entrypoints=web"
+      - "traefik.http.services.website.loadbalancer.server.port=80"
+
+    networks:
+      - proxy
+
+
+  database:
+    image: postgres:17
+    container_name: database
+    restart: unless-stopped
+    
+    environment:
+      POSTGRES_DB: devops
+      POSTGRES_USER: devops
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    
+        
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    
+    networks:
+      - backend
+
+  backend:
+    build:
+      context: ./app/backend
+      dockerfile: Dockerfile
+    image: game-tracker-backend:1.0
+    container_name: game-tracker-backend
+    restart: unless-stopped
+
+    environment: 
+      DB_PASSWORD: ${DB_PASSWORD}
+      NODE_ENV: production
+
+    labels: 
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.game-tracker.rule=Host(`games.localhost`)"
+      - "traefik.http.routers.game-tracker.entrypoints=web"
+      - "traefik.http.services.game-tracker.loadbalancer.server.port=3000"
+      - "traefik.http.routers.game-api.rule=Host(`tracker.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.game-api.entrypoints=web"
+      - "traefik.http.routers.game-api.middlewares=game-api-strip"
+      - "traefik.http.middlewares.game-api-strip.stripprefix.prefixes=/api"
+      - "traefik.http.routers.game-api.priority=100"
+
+    networks:
+      - proxy
+      - backend
+
+    depends_on:
+      - database
+
+  frontend:
+    build:
+      context: ./app/frontend
+      dockerfile: Dockerfile
+    image: game-tracker-frontend:1.0
+    container_name: game-tracker-frontend
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.game-frontend.rule=Host(`tracker.localhost`)"
+      - "traefik.http.routers.game-frontend.entrypoints=web"
+      - "traefik.http.services.game-frontend.loadbalancer.server.port=80"
+    networks:
+      - proxy
+    depends_on:
+      - backend
+
+  
+  authentik-server:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-server
+    restart: unless-stopped
+    command: server
+
+    environment:
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__PORT: 5432
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRESQL__PASSWORD}
+
+    volumes:
+      - authentik_media:/media
+      - authentik_templates:/templates
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.authentik.rule=Host(`auth.localhost`)"
+      - "traefik.http.routers.authentik.entrypoints=web"
+      - "traefik.http.services.authentik.loadbalancer.server.port=9000"
+
+    networks:
+      - proxy
+      - backend
+
+    depends_on:
+      - database
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-worker
+    restart: unless-stopped
+    command: worker
+
+    environment:
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__PORT: 5432
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRESQL__PASSWORD}
+
+    volumes:
+      - authentik_media:/media
+      - authentik_templates:/templates
+
+    networks:
+      - backend
+
+    depends_on:
+      - database
+
+
+networks:
+  proxy:
+    name: proxy
+  backend:
+    name: backend
+    internal: true
+
+volumes:
+  postgres_data:
+    name: postgres_data
+    
+  authentik_media:
+    name: authentik_media
+
+  authentik_templates:
+    name: authentik_templates
