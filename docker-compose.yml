@@ -115,6 +115,7 @@ services:
 
     environment:
       AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_WEB__BASE_URL: http://auth.localhost
       AUTHENTIK_POSTGRESQL__HOST: database
       AUTHENTIK_POSTGRESQL__PORT: 5432
       AUTHENTIK_POSTGRESQL__NAME: authentik
@@ -174,7 +175,7 @@ networks:
 volumes:
   postgres_data:
     name: postgres_data
-    
+
   authentik_media:
     name: authentik_media
 
