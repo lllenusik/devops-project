@@ -1,0 +1,26 @@
+services:
+  database:
+    image: postgres:17
+    container_name: database
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: devops
+      POSTGRES_USER: devops
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - backend
+
+networks:
+  backend:
+    external: true
+    name: backend
+
+volumes:
+  postgres_data:
+    external: true
+    name: postgres_data

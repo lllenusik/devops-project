@@ -1,0 +1,77 @@
+services:
+  authentik-server:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-server
+    restart: unless-stopped
+    command: server
+
+    environment:
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_WEB__BASE_URL: http://auth.localhost
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__PORT: 5432
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRESQL__PASSWORD}
+
+    volumes:
+      - authentik_media:/media
+      - authentik_templates:/templates
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.authentik.rule=Host(`auth.localhost`)"
+      - "traefik.http.routers.authentik.entrypoints=web"
+      - "traefik.http.services.authentik.loadbalancer.server.port=9000"
+      - "traefik.http.routers.website-outpost.rule=Host(`info.localhost`) && PathPrefix(`/outpost.goauthentik.io/`)"
+      - "traefik.http.routers.website-outpost.priority=100"
+
+    networks:
+      - proxy
+      - backend
+
+    depends_on:
+      database:
+        condition: service_started
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-worker
+    restart: unless-stopped
+    command: worker
+
+    environment:
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_POSTGRESQL__HOST: database
+      AUTHENTIK_POSTGRESQL__PORT: 5432
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRESQL__PASSWORD}
+
+    volumes:
+      - authentik_media:/media
+      - authentik_templates:/templates
+
+    networks:
+      - backend
+
+    depends_on:
+      database:
+        condition: service_started
+
+networks:
+  proxy:
+    external: true
+    name: proxy
+  backend:
+    external: true
+    name: backend
+
+volumes:
+  authentik_media:
+    external: true
+    name: authentik_media
+  authentik_templates:
+    external: true
+    name: authentik_templates
