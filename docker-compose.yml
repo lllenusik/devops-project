@@ -4,3 +4,4 @@ include:
   - ./authentik/docker-compose.yml
   - ./app/docker-compose.yml
   - ./website/docker-compose.yml
+  - ./monitoring/docker-compose.yml
