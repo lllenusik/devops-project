@@ -2,3 +2,4 @@
 
 # Database backups
 backup/*.sql
+backup/*.tar.gz
