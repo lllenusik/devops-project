@@ -108,39 +108,63 @@ app.innerHTML = `
                 </div>
             </section>
 
-            <section id="sessions-page" class="page">
-                <header>
-                    <h1>Play Sessions</h1>
-                    <p>Track your gaming sessions.</p>
-                </header>
 
-                <div class="games-section">
-                    <h2>Add a Play Session</h2>
-                    <form id="add-session-form">
-                        <label for="session-game">Game</label>
-                        <select id="session-game" required>
-                            <option value="">Select a game</option>
-                        </select>
+<section id="sessions-page" class="page">
+    <header>
+        <h1>Play Sessions</h1>
+        <p>Track your gaming sessions.</p>
+    </header>
 
-                        <label for="session-date">Date</label>
-                        <input type="date" id="session-date" required />
+    <div class="games-section">
+        <h2>Automatic Session Tracking</h2>
 
-                        <label for="session-duration">Duration (minutes)</label>
-                        <input type="number" id="session-duration"
-                            min="1" required />
+        <label for="session-game">Choose a game</label>
+        <select id="session-game" required>
+            <option value="">Select a game</option>
+        </select>
 
-                        <label for="session-notes">Notes (optional)</label>
-                        <textarea id="session-notes"></textarea>
+        <div id="active-session">
+            <p>No active session.</p>
+        </div>
 
-                        <button type="submit">Add Session</button>
-                    </form>
-                </div>
+        <button type="button" id="start-session-button">
+            Start Session
+        </button>
 
-                <div class="games-section">
-                    <h2>Your Play Sessions</h2>
-                    <div id="sessions-list"></div>
-                </div>
-            </section>
+        <button type="button" id="stop-session-button" disabled>
+            Stop Session
+        </button>
+    </div>
+
+    <div class="games-section">
+        <h2>Add a Session Manually</h2>
+
+        <form id="add-session-form">
+            <label for="manual-session-game">Choose a game</label>
+            <select id="manual-session-game" required>
+                <option value="">Select a game</option>
+            </select>
+
+            <label for="session-date">Date</label>
+            <input type="date" id="session-date" required />
+
+            <label for="session-duration">Duration (minutes)</label>
+            <input type="number" id="session-duration"
+                min="1" required />
+
+            <label for="session-notes">Notes (optional)</label>
+            <textarea id="session-notes"></textarea>
+
+            <button type="submit">Add Session</button>
+        </form>
+    </div>
+
+    <div class="games-section">
+        <h2>Your Play Sessions</h2>
+        <div id="sessions-list"></div>
+    </div>
+</section>
+
           </main>
 
         <div id="confirm-modal" class="modal hidden">
@@ -184,6 +208,13 @@ interface PlaySession {
     duration_minutes: number;
     notes: string;
     created_at: string;
+}
+
+interface ActiveSession {
+    id: number;
+    game_id: number;
+    started_at: string;
+    game_title: string;
 }
 
 // Confirmation modal
@@ -271,6 +302,10 @@ function getSafeCoverUrl(url: string | null): string | null {
     return null;
 }
 
+// Actieve speelsessie en timer
+let activeSession: ActiveSession | null = null;
+let sessionTimer: ReturnType<typeof setInterval> | undefined;
+
 async function loadGames(): Promise<void> {
     const gamesList = document.querySelector<HTMLDivElement>("#games-list");
     const allGamesList = document.querySelector<HTMLDivElement>("#all-games-list");
@@ -287,16 +322,25 @@ async function loadGames(): Promise<void> {
         const games: Game[] = await response.json();
 
         const sessionGameSelect =
-            document.querySelector<HTMLSelectElement>("#session-game");
+    document.querySelector<HTMLSelectElement>("#session-game");
 
-        if (sessionGameSelect) {
-            sessionGameSelect.innerHTML = `
-                <option value="">Select a game</option>
-                ${games.map(game => `
-                    <option value="${game.id}">${escapeHtml(game.title)}</option>
-                `).join("")}
-            `;
-        }
+const manualSessionGameSelect =
+    document.querySelector<HTMLSelectElement>("#manual-session-game");
+
+const gameOptions = `
+    <option value="">Select a game</option>
+    ${games.map(game => `
+        <option value="${game.id}">${escapeHtml(game.title)}</option>
+    `).join("")}
+`;
+
+if (sessionGameSelect) {
+    sessionGameSelect.innerHTML = gameOptions;
+}
+
+if (manualSessionGameSelect) {
+    manualSessionGameSelect.innerHTML = gameOptions;
+}
 
         const totalMinutes = games.reduce(
             (total, game) => total + Number(game.total_minutes), 0
@@ -432,13 +476,90 @@ async function loadSessions(): Promise<void> {
     }
 }
 
+// Verstreken speeltijd weergeven
+function updateSessionTimer(): void {
+    const activeSessionContainer =
+        document.querySelector<HTMLDivElement>("#active-session");
+
+    if (!activeSessionContainer || !activeSession) return;
+
+    const startTime = new Date(activeSession.started_at).getTime();
+    const elapsedSeconds = Math.max(
+        0,
+        Math.floor((Date.now() - startTime) / 1000)
+    );
+
+    const hours = Math.floor(elapsedSeconds / 3600);
+    const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+    const seconds = elapsedSeconds % 60;
+
+    const formattedTime = [
+        hours,
+        minutes,
+        seconds
+    ].map(value => String(value).padStart(2, "0")).join(":");
+
+    activeSessionContainer.innerHTML = `
+        <h3>${escapeHtml(activeSession.game_title)}</h3>
+        <p>Session in progress</p>
+        <h2>${formattedTime}</h2>
+    `;
+}
+
+// Actieve speelsessie ophalen vanuit de backend
+async function loadActiveSession(): Promise<void> {
+    const activeSessionContainer =
+        document.querySelector<HTMLDivElement>("#active-session");
+
+    const startButton =
+        document.querySelector<HTMLButtonElement>("#start-session-button");
+
+    const stopButton =
+        document.querySelector<HTMLButtonElement>("#stop-session-button");
+
+    if (!activeSessionContainer || !startButton || !stopButton) return;
+
+    try {
+        const response = await fetch("/api/sessions/active");
+
+        if (!response.ok) {
+            throw new Error("Could not load active session");
+        }
+
+        activeSession = await response.json();
+
+        if (sessionTimer) {
+            clearInterval(sessionTimer);
+            sessionTimer = undefined;
+        }
+
+        if (activeSession) {
+            startButton.disabled = true;
+            stopButton.disabled = false;
+
+            updateSessionTimer();
+
+            sessionTimer = setInterval(updateSessionTimer, 1000);
+        } else {
+            activeSessionContainer.innerHTML = "<p>No active session.</p>";
+
+            startButton.disabled = false;
+            stopButton.disabled = true;
+        }
+
+    } catch (error) {
+        console.error("Error loading active session:", error);
+        showNotification("Could not load active session.", true);
+    }
+}
+
 async function refreshData(): Promise<void> {
     await loadGames();
     await loadSessions();
+    await loadActiveSession();
 }
 
-loadGames();
-loadSessions();
+refreshData();
 
 // Navigatie
 const navigationLinks = document.querySelectorAll<HTMLAnchorElement>("[data-page]");
@@ -707,6 +828,89 @@ document.querySelector("#all-games-list")?.addEventListener("click", event => {
     );
 });
 
+// Speelsessie starten
+const startSessionButton =
+    document.querySelector<HTMLButtonElement>("#start-session-button");
+
+const stopSessionButton =
+    document.querySelector<HTMLButtonElement>("#stop-session-button");
+
+const sessionGameSelect =
+    document.querySelector<HTMLSelectElement>("#session-game");
+
+startSessionButton?.addEventListener("click", async () => {
+    if (!sessionGameSelect) return;
+
+    const gameId = sessionGameSelect.value;
+
+    if (!gameId) {
+        showNotification("Please select a game first.", true);
+        return;
+    }
+
+    startSessionButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `/api/games/${gameId}/sessions/start`,
+            {
+                method: "POST"
+            }
+        );
+
+        if (response.status === 409) {
+            showNotification("Another session is already active.", true);
+            await loadActiveSession();
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Could not start play session");
+        }
+
+        await refreshData();
+        showNotification("Play session started!");
+
+    } catch (error) {
+        console.error("Error starting play session:", error);
+        showNotification("Could not start play session.", true);
+        await loadActiveSession();
+
+    } finally {
+        if (!activeSession) {
+            startSessionButton.disabled = false;
+        }
+    }
+});
+
+// Speelsessie stoppen
+stopSessionButton?.addEventListener("click", async () => {
+    if (!activeSession) return;
+
+    stopSessionButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `/api/games/${activeSession.game_id}/sessions/stop`,
+            {
+                method: "POST"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not stop play session");
+        }
+
+        await refreshData();
+        showNotification("Play session stopped and saved!");
+
+    } catch (error) {
+        console.error("Error stopping play session:", error);
+        showNotification("Could not stop play session.", true);
+        await loadActiveSession();
+    }
+});
+
 // Speelsessie toevoegen
 const addSessionForm =
     document.querySelector<HTMLFormElement>("#add-session-form");
@@ -714,7 +918,7 @@ const addSessionForm =
 addSessionForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const gameInput = document.querySelector<HTMLSelectElement>("#session-game");
+    const gameInput = document.querySelector<HTMLSelectElement>("#manual-session-game");    
     const dateInput = document.querySelector<HTMLInputElement>("#session-date");
     const durationInput = document.querySelector<HTMLInputElement>("#session-duration");
     const notesInput = document.querySelector<HTMLTextAreaElement>("#session-notes");
@@ -722,6 +926,10 @@ addSessionForm?.addEventListener("submit", async event => {
     if (!gameInput || !dateInput || !durationInput || !notesInput) return;
 
     const gameId = gameInput.value;
+    if (!gameId) {
+        showNotification("Please select a game first.", true);
+        return;
+    }
 
     const newSession = {
         played_on: dateInput.value,

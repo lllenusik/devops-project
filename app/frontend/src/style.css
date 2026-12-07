@@ -342,3 +342,105 @@ form button:active {
 .notification.error {
     border-color: #ef4444;
 }
+
+/* RAWG search results */
+#rawg-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 18px;
+    margin-top: 25px;
+}
+
+.rawg-game-card {
+    overflow: hidden;
+    background: #222329;
+    border: 1px solid #383940;
+    border-radius: 12px;
+}
+
+.rawg-game-cover {
+    display: block;
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    background: #18191c;
+}
+
+.rawg-game-info {
+    padding: 14px;
+}
+
+.rawg-game-info h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.rawg-game-info p {
+    color: #a1a1aa;
+    font-size: 13px;
+}
+
+.add-rawg-game {
+    width: 100%;
+    padding: 10px;
+    background: #8b5cf6;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.add-rawg-game:hover {
+    background: #7c3aed;
+}
+
+.add-rawg-game:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Covers in My Games */
+.library-game-cover {
+    width: 80px;
+    height: 110px;
+    object-fit: cover;
+    border-radius: 7px;
+    background: #18191c;
+    flex-shrink: 0;
+}
+
+.game-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px;
+    margin-bottom: 12px;
+    background: #222329;
+    border: 1px solid #383940;
+    border-radius: 10px;
+}
+
+.game-item h3 {
+    margin-top: 0;
+}
+
+.game-item p {
+    color: #a1a1aa;
+}
+
+.game-item > div {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 500px) {
+    .game-item {
+        flex-wrap: wrap;
+    }
+
+    .library-game-cover {
+        width: 65px;
+        height: 90px;
+    }
+}

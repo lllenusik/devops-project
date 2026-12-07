@@ -293,6 +293,185 @@ app.delete("/games/:id", async (req, res) => {
     }
 });
 
+
+ // Een speelsessie starten
+app.post("/games/:id/sessions/start", async (req, res) => {
+    try {
+        const gameId = Number(req.params.id);
+
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            res.status(400).json({
+                error: "Invalid game ID"
+            });
+            return;
+        }
+
+        // Controleren of de game bestaat
+        const gameResult = await pool.query(
+            "SELECT id FROM games WHERE id = $1",
+            [gameId]
+        );
+
+        if (gameResult.rows.length === 0) {
+            res.status(404).json({
+                error: "Game not found"
+            });
+            return;
+        }
+
+        // Actieve sessie opslaan met automatische starttijd
+        const result = await pool.query(
+            `INSERT INTO active_sessions (game_id)
+             VALUES ($1)
+             RETURNING *`,
+            [gameId]
+        );
+
+        res.status(201).json({
+            message: "Session started successfully",
+            session: result.rows[0]
+        });
+
+    } catch (error) {
+        // PostgreSQL error 23505 = duplicate unique value
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "23505"
+        ) {
+            res.status(409).json({
+                error: "Another session is already active"
+            });
+            return;
+        }
+
+        console.error("Failed to start session:", error);
+        res.status(500).json({
+            error: "Failed to start session"
+        });
+    }
+});
+
+
+ // Een speelsessie stoppen
+app.post("/games/:id/sessions/stop", async (req, res) => {
+    const client = await pool.connect();
+
+    try {
+        const gameId = Number(req.params.id);
+
+        if (!Number.isInteger(gameId) || gameId <= 0) {
+            res.status(400).json({
+                error: "Invalid game ID"
+            });
+            return;
+        }
+
+        await client.query("BEGIN");
+
+        // Actieve sessie ophalen en vergrendelen
+        const activeResult = await client.query(
+            `SELECT *
+             FROM active_sessions
+             WHERE game_id = $1
+             FOR UPDATE`,
+            [gameId]
+        );
+
+        if (activeResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+
+            res.status(404).json({
+                error: "No active session found for this game"
+            });
+            return;
+        }
+
+        // Afgeronde sessie opslaan met automatisch berekende speeltijd
+        const result = await client.query(
+            `INSERT INTO play_sessions (
+                game_id,
+                duration_minutes,
+                notes,
+                played_on,
+                started_at,
+                ended_at
+            )
+            SELECT
+                game_id,
+                GREATEST(
+                    1,
+                    CEIL(EXTRACT(EPOCH FROM (
+                        CURRENT_TIMESTAMP - started_at
+                    )) / 60)::INTEGER
+                ),
+                NULL,
+                (started_at AT TIME ZONE 'Europe/Brussels')::DATE,
+                started_at,
+                CURRENT_TIMESTAMP
+            FROM active_sessions
+            WHERE game_id = $1
+            RETURNING *`,
+            [gameId]
+        );
+
+        // Actieve sessie verwijderen
+        await client.query(
+            "DELETE FROM active_sessions WHERE game_id = $1",
+            [gameId]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({
+            message: "Session stopped successfully",
+            session: result.rows[0]
+        });
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+
+        console.error("Failed to stop session:", error);
+        res.status(500).json({
+            error: "Failed to stop session"
+        });
+
+    } finally {
+        client.release();
+    }
+});
+
+
+ // De momenteel actieve speelsessie ophalen
+app.get("/sessions/active", async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT
+                active_sessions.*,
+                games.title AS game_title
+             FROM active_sessions
+             INNER JOIN games
+                ON active_sessions.game_id = games.id
+             LIMIT 1`
+        );
+
+        if (result.rows.length === 0) {
+            res.json(null);
+            return;
+        }
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.error("Failed to retrieve active session:", error);
+        res.status(500).json({
+            error: "Failed to retrieve active session"
+        });
+    }
+});
+
+
 // Alle speelsessies van een game ophalen
 app.get("/games/:id/sessions", async (req, res) => {
     try {

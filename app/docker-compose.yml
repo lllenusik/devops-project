@@ -9,6 +9,7 @@ services:
 
     environment: 
       DB_PASSWORD: ${DB_PASSWORD}
+      RAWG_API_KEY: ${RAWG_API_KEY}
       NODE_ENV: production
 
     labels: 

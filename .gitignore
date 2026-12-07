@@ -3,3 +3,11 @@
 # Database backups
 backup/*.sql
 backup/*.tar.gz
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Generated build files
+dist/
+**/dist/

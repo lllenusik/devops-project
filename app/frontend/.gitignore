@@ -22,3 +22,20 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated build files
+app/backend/dist/
+
+.env
+
+# Database backups
+backup/*.sql
+backup/*.tar.gz
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Generated build files
+dist/
+**/dist/
