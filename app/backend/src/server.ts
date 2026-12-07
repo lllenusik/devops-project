@@ -5,11 +5,27 @@ const app = express();
 const PORT = 3000;
 const allowedStatuses = ["planned", "playing", "completed"] as const;
 
+interface RawgPlatform {
+    platform: {
+        id: number;
+        name: string;
+        slug: string;
+    };
+}
+
+interface RawgGenre {
+    id: number;
+    name: string;
+    slug: string;
+}
+
 interface RawgGame {
     id: number;
     name: string;
     background_image: string | null;
     released: string | null;
+    platforms?: RawgPlatform[];
+    genres?: RawgGenre[];
 }
 
 interface RawgSearchResponse {
@@ -660,11 +676,22 @@ app.get("/rawg/search", async (req, res) => {
         const data = await response.json() as RawgSearchResponse;
 
         // Alleen de gegevens terugsturen die onze frontend nodig heeft
+        // De gegevens terugsturen die onze frontend nodig heeft
         res.json(data.results.map(game => ({
             id: game.id,
             name: game.name,
             background_image: game.background_image,
-            released: game.released
+            released: game.released,
+
+            platform: game.platforms
+                ?.map(item => item.platform.name)
+                .filter(Boolean)
+                .join(", ") || null,
+
+            genre: game.genres
+                ?.map(item => item.name)
+                .filter(Boolean)
+                .join(", ") || null
         })));
 
     } catch (error) {

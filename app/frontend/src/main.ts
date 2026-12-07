@@ -199,6 +199,8 @@ interface RawgGame {
     name: string;
     background_image: string | null;
     released: string | null;
+    platform: string | null;
+    genre: string | null;
 }
 
 interface PlaySession {
@@ -719,8 +721,8 @@ resultsContainer?.addEventListener("click", async event => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 title: selectedGame.name,
-                platform: null,
-                genre: null,
+                platform: selectedGame.platform,
+                genre: selectedGame.genre,
                 status: "planned",
                 rawg_id: selectedGame.id,
                 cover_url: selectedGame.background_image
