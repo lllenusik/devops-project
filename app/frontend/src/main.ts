@@ -740,16 +740,18 @@ addSessionForm?.addEventListener("submit", async event => {
 
         addSessionForm.reset();
         await refreshData();
-        alert("Play session successfully added!");
+        showNotification("Play session successfully added!");
 
     } catch (error) {
         console.error("Error adding play session:", error);
-        alert("Could not add play session.");
+        showNotification("Could not add play session.", true);
     }
 });
 
 // Speelsessie verwijderen
-document.querySelector("#sessions-list")?.addEventListener("click", async event => {
+
+// Speelsessie verwijderen
+document.querySelector("#sessions-list")?.addEventListener("click", event => {
     const target = event.target;
 
     if (!(target instanceof HTMLButtonElement) ||
@@ -758,24 +760,29 @@ document.querySelector("#sessions-list")?.addEventListener("click", async event 
     const gameId = target.dataset.gameId;
     const sessionId = target.dataset.sessionId;
 
-    if (!gameId || !sessionId ||
-        !confirm("Are you sure you want to delete this play session?")) {
-        return;
-    }
+    if (!gameId || !sessionId) return;
 
-    try {
-        const response = await fetch(
-            `/api/games/${gameId}/sessions/${sessionId}`,
-            { method: "DELETE" }
-        );
+    openConfirmModal(
+        "Are you sure you want to delete this play session?",
+        async () => {
+            try {
+                const response = await fetch(
+                    `/api/games/${gameId}/sessions/${sessionId}`,
+                    { method: "DELETE" }
+                );
 
-        if (!response.ok) throw new Error("Could not delete play session");
+                if (!response.ok) {
+                    throw new Error("Could not delete play session");
+                }
 
-        await refreshData();
-        alert("Play session successfully deleted!");
+                await refreshData();
+                showNotification("Play session successfully deleted!");
 
-    } catch (error) {
-        console.error("Error deleting play session:", error);
-        alert("Could not delete play session.");
-    }
+            } catch (error) {
+                console.error("Error deleting play session:", error);
+                showNotification("Could not delete play session.", true);
+            }
+        }
+    );
 });
+
