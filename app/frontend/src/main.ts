@@ -55,6 +55,25 @@ app.innerHTML = `
                 </header>
 
                 <div class="games-section">
+    <h2>Search Games</h2>
+
+    <form id="rawg-search-form">
+        <label for="rawg-search">Game Title</label>
+        <input
+            type="text"
+            id="rawg-search"
+            placeholder="Search for a game..."
+            maxlength="100"
+            required
+        />
+
+        <button type="submit">Search RAWG</button>
+    </form>
+
+    <div id="rawg-results"></div>
+</div>
+
+                <div class="games-section">
                     <h2>Add a New Game</h2>
                     <form id="add-game-form">
                         <label for="game-title">Game Title</label>
@@ -146,7 +165,16 @@ interface Game {
     platform: string | null;
     genre: string | null;
     status: string;
+    rawg_id: number | null;
+    cover_url: string | null;
     total_minutes: string;
+}
+
+interface RawgGame {
+    id: number;
+    name: string;
+    background_image: string | null;
+    released: string | null;
 }
 
 interface PlaySession {
@@ -208,6 +236,41 @@ function showNotification(message: string, isError = false): void {
     }, 3000);
 }
 
+// HTML-tekens veilig weergeven
+function escapeHtml(value: string): string {
+    return value.replace(/[&<>"']/g, character => {
+        const entities: Record<string, string> = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return entities[character] ?? character;
+    });
+}
+
+// Alleen betrouwbare RAWG-coverlinks gebruiken
+function getSafeCoverUrl(url: string | null): string | null {
+    if (!url) return null;
+
+    try {
+        const parsedUrl = new URL(url);
+
+        if (
+            parsedUrl.protocol === "https:" &&
+            parsedUrl.hostname === "media.rawg.io"
+        ) {
+            return parsedUrl.href;
+        }
+    } catch {
+        return null;
+    }
+
+    return null;
+}
+
 async function loadGames(): Promise<void> {
     const gamesList = document.querySelector<HTMLDivElement>("#games-list");
     const allGamesList = document.querySelector<HTMLDivElement>("#all-games-list");
@@ -230,7 +293,7 @@ async function loadGames(): Promise<void> {
             sessionGameSelect.innerHTML = `
                 <option value="">Select a game</option>
                 ${games.map(game => `
-                    <option value="${game.id}">${game.title}</option>
+                    <option value="${game.id}">${escapeHtml(game.title)}</option>
                 `).join("")}
             `;
         }
@@ -248,29 +311,56 @@ async function loadGames(): Promise<void> {
         document.querySelector("#currently-playing")!.textContent =
             String(games.filter(game => game.status === "playing").length);
 
-        gamesList.innerHTML = games.map(game => `
-            <div class="game-item">
-                <div>
-                    <h3>${game.title}</h3>
-                    <p>${game.platform ?? "Unknown platform"} · ${game.status}</p>
-                </div>
-                <span>${Math.floor(Number(game.total_minutes) / 60)}h ${Number(game.total_minutes) % 60}m</span>
-            </div>
-        `).join("");
+        // Dashboard: My Games
+        gamesList.innerHTML = games.map(game => {
+            const coverUrl = getSafeCoverUrl(game.cover_url);
 
-        if (allGamesList) {
-            allGamesList.innerHTML = games.map(game => `
+            return `
                 <div class="game-item">
+                    <img
+    class="library-game-cover"
+    src="${coverUrl ? escapeHtml(coverUrl) : "/placeholder-game.svg"}"
+    alt="Cover of ${escapeHtml(game.title)}"
+    loading="lazy"
+/>
+
                     <div>
-                        <h3>${game.title}</h3>
-                        <p>${game.platform ?? "Unknown platform"} · ${game.genre ?? "Unknown genre"}</p>
-                        <p>Status: ${game.status}</p>
+                        <h3>${escapeHtml(game.title)}</h3>
+                        <p>${escapeHtml(game.platform ?? "Unknown platform")} · ${escapeHtml(game.status)}</p>
                     </div>
+
                     <span>${Math.floor(Number(game.total_minutes) / 60)}h ${Number(game.total_minutes) % 60}m</span>
-                    <button type="button" class="delete-game"
-                        data-id="${game.id}">Delete</button>
                 </div>
-            `).join("");
+            `;
+        }).join("");
+
+        // My Games: volledige collectie
+        if (allGamesList) {
+            allGamesList.innerHTML = games.map(game => {
+                const coverUrl = getSafeCoverUrl(game.cover_url);
+
+                return `
+                    <div class="game-item">
+                        <img
+    class="library-game-cover"
+    src="${coverUrl ? escapeHtml(coverUrl) : "/placeholder-game.svg"}"
+    alt="Cover of ${escapeHtml(game.title)}"
+    loading="lazy"
+/>
+
+                        <div>
+                            <h3>${escapeHtml(game.title)}</h3>
+                            <p>${escapeHtml(game.platform ?? "Unknown platform")} · ${escapeHtml(game.genre ?? "Unknown genre")}</p>
+                            <p>Status: ${escapeHtml(game.status)}</p>
+                        </div>
+
+                        <span>${Math.floor(Number(game.total_minutes) / 60)}h ${Number(game.total_minutes) % 60}m</span>
+
+                        <button type="button" class="delete-game"
+                            data-id="${game.id}">Delete</button>
+                    </div>
+                `;
+            }).join("");
         }
 
     } catch (error) {
@@ -366,6 +456,180 @@ navigationLinks.forEach(link => {
     });
 });
 
+
+// RAWG zoekfunctie
+const rawgSearchForm =
+    document.querySelector<HTMLFormElement>("#rawg-search-form");
+
+const rawgGames = new Map<number, RawgGame>();
+
+const resultsContainer =
+    document.querySelector<HTMLDivElement>("#rawg-results");
+
+// Games zoeken via RAWG
+rawgSearchForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const searchInput =
+        document.querySelector<HTMLInputElement>("#rawg-search");
+
+    if (!searchInput || !resultsContainer) return;
+
+    const searchTerm = searchInput.value.trim();
+
+    if (!searchTerm) return;
+
+    resultsContainer.textContent = "Searching games...";
+    rawgGames.clear();
+
+    try {
+        const response = await fetch(
+            `/api/rawg/search?search=${encodeURIComponent(searchTerm)}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not search RAWG");
+        }
+
+        const games: RawgGame[] = await response.json();
+
+        if (games.length === 0) {
+            resultsContainer.textContent = "No games found.";
+            return;
+        }
+
+        resultsContainer.replaceChildren();
+
+        games.forEach(game => {
+            rawgGames.set(game.id, game);
+
+            // Game card aanmaken
+            const card = document.createElement("article");
+            card.className = "rawg-game-card";
+
+            // Coverafbeelding toevoegen als de URL betrouwbaar is
+            if (game.background_image) {
+                try {
+                    const imageUrl = new URL(game.background_image);
+
+                    if (
+                        imageUrl.protocol === "https:" &&
+                        imageUrl.hostname === "media.rawg.io"
+                    ) {
+                        const image = document.createElement("img");
+                        image.className = "rawg-game-cover";
+                        image.src = imageUrl.href;
+                        image.alt = `Cover of ${game.name}`;
+                        image.loading = "lazy";
+
+                        card.appendChild(image);
+                    }
+                } catch {
+                    console.warn("Invalid RAWG cover URL");
+                }
+            }
+
+            const info = document.createElement("div");
+            info.className = "rawg-game-info";
+
+            const title = document.createElement("h3");
+            title.textContent = game.name;
+
+            const releaseDate = document.createElement("p");
+            releaseDate.textContent =
+                `Released: ${game.released ?? "Unknown"}`;
+
+            const addButton = document.createElement("button");
+            addButton.type = "button";
+            addButton.className = "add-rawg-game";
+            addButton.dataset.gameId = String(game.id);
+            addButton.textContent = "Add to My Games";
+
+            info.append(title, releaseDate, addButton);
+            card.appendChild(info);
+
+            resultsContainer.appendChild(card);
+        });
+
+    } catch (error) {
+        console.error("RAWG search failed:", error);
+        resultsContainer.textContent = "Could not search for games.";
+    }
+});
+
+// RAWG game toevoegen aan My Games
+resultsContainer?.addEventListener("click", async event => {
+    const target = event.target;
+
+    if (
+        !(target instanceof HTMLButtonElement) ||
+        !target.classList.contains("add-rawg-game")
+    ) {
+        return;
+    }
+
+    const gameId = Number(target.dataset.gameId);
+    const selectedGame = rawgGames.get(gameId);
+
+    if (!selectedGame) return;
+
+    target.disabled = true;
+    target.textContent = "Adding...";
+
+    try {
+        // Controleren of het spel al in de collectie zit
+        const gamesResponse = await fetch("/api/games");
+
+        if (!gamesResponse.ok) {
+            throw new Error("Could not check existing games");
+        }
+
+        const existingGames: Game[] = await gamesResponse.json();
+
+        if (existingGames.some(game => game.rawg_id === selectedGame.id)) {
+            showNotification("This game is already in My Games.", true);
+            target.textContent = "Already added";
+            return;
+        }
+
+        // Game opslaan in de database
+        const response = await fetch("/api/games", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title: selectedGame.name,
+                platform: null,
+                genre: null,
+                status: "planned",
+                rawg_id: selectedGame.id,
+                cover_url: selectedGame.background_image
+            })
+        });
+
+        if (response.status === 409) {
+            showNotification("This game is already in your collection.", true);
+            target.textContent = "Already added";
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Could not add game");
+        }
+
+        await refreshData();
+
+        target.textContent = "Added!";
+        showNotification(`${selectedGame.name} added to My Games!`);
+
+    } catch (error) {
+        console.error("Error adding RAWG game:", error);
+        target.disabled = false;
+        target.textContent = "Add to My Games";
+        showNotification("Could not add game.", true);
+    }
+});
+
+
 // Game toevoegen
 const addGameForm = document.querySelector<HTMLFormElement>("#add-game-form");
 
@@ -393,7 +657,14 @@ addGameForm?.addEventListener("submit", async event => {
             body: JSON.stringify(newGame)
         });
 
-        if (!response.ok) throw new Error("Could not add game");
+        if (response.status === 409) {
+            showNotification("This game is already in your collection.", true);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Could not add game");
+        }
 
         addGameForm.reset();
         await refreshData();

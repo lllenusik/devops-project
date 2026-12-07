@@ -5,6 +5,17 @@ const app = express();
 const PORT = 3000;
 const allowedStatuses = ["planned", "playing", "completed"] as const;
 
+interface RawgGame {
+    id: number;
+    name: string;
+    background_image: string | null;
+    released: string | null;
+}
+
+interface RawgSearchResponse {
+    results: RawgGame[];
+}
+
 // Middleware om JSON-verzoeken te kunnen verwerken
 app.use(express.json());
 
@@ -51,13 +62,11 @@ app.get("/games", async (req, res) => {
 // Een nieuwe game toevoegen
 app.post("/games", async (req, res) => {
     try {
-        const { title, platform, genre, status } = req.body;
+        const { title, platform, genre, status, rawg_id, cover_url } = req.body;
 
         // Controleren of de titel geldig is
         if (typeof title !== "string" || title.trim() === "") {
-            res.status(400).json({
-                error: "Title is required"
-            });
+            res.status(400).json({ error: "Title is required" });
             return;
         }
 
@@ -69,24 +78,103 @@ app.post("/games", async (req, res) => {
         }
 
         // Controleren of de status geldig is
-		const gameStatus: string = status ?? "planned";
-        
-		if (typeof gameStatus !== "string" || !allowedStatuses.some(allowedStatus => allowedStatus === gameStatus)) {
+        const gameStatus: string = status ?? "planned";
+
+        if (
+            typeof gameStatus !== "string" ||
+            !allowedStatuses.some(allowedStatus => allowedStatus === gameStatus)
+        ) {
             res.status(400).json({
                 error: "Invalid status. Allowed values: planned, playing, completed"
             });
             return;
         }
 
+        let gameRawgId: number | null = rawg_id ?? null;
+        let gameCoverUrl: string | null = cover_url ?? null;
+
+        // Automatisch een cover zoeken als er nog geen is
+        if (!gameRawgId || !gameCoverUrl) {
+            const apiKey = process.env.RAWG_API_KEY;
+
+            if (apiKey) {
+                const parameters = new URLSearchParams({
+                    key: apiKey,
+                    search: title.trim(),
+                    page_size: "1"
+                });
+
+                try {
+                    const response = await fetch(
+                        `https://api.rawg.io/api/games?${parameters}`
+                    );
+
+                    if (response.ok) {
+                        const data =
+                            await response.json() as RawgSearchResponse;
+
+                        const matchingGame = data.results[0];
+
+                        if (matchingGame) {
+                            if (!gameRawgId) {
+                                gameRawgId = matchingGame.id;
+                            }
+
+                            if (!gameCoverUrl) {
+                                gameCoverUrl = matchingGame.background_image;
+                            }
+                        }
+                    } else {
+                        console.error(
+                            "RAWG cover search returned status:",
+                            response.status
+                        );
+                    }
+                } catch (error) {
+                    console.error("Automatic RAWG cover search failed:", error);
+                }
+            }
+        }
+
+        // Controleren of de game al in de collectie zit
+        const existingGame = await pool.query(
+            `SELECT id, title
+            FROM games
+            WHERE
+                ($1::INTEGER IS NOT NULL AND rawg_id = $1)
+                OR LOWER(title) = LOWER($2)
+            LIMIT 1`,
+            [
+                gameRawgId,
+                title.trim()
+            ]
+        );
+
+        if (existingGame.rows.length > 0) {
+            res.status(409).json({
+                error: "This game is already in your collection",
+                existingGame: existingGame.rows[0]
+            });
+            return;
+        }
+
         // Game opslaan in PostgreSQL
         const result = await pool.query(
-            `INSERT INTO games (title, platform, genre, status)
-             VALUES ($1, $2, $3, $4)
+            `INSERT INTO games (title, platform, genre, status, rawg_id, cover_url)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING *`,
-            [title.trim(), platform, genre, gameStatus]
+            [
+                title.trim(),
+                platform ?? null,
+                genre ?? null,
+                gameStatus,
+                gameRawgId,
+                gameCoverUrl
+            ]
         );
 
         res.status(201).json(result.rows[0]);
+
     } catch (error) {
         console.error("Failed to add game:", error);
         res.status(500).json({ error: "Failed to add game" });
@@ -343,6 +431,69 @@ app.delete("/games/:gameId/sessions/:sessionId", async (req, res) => {
     } catch (error) {
         console.error("Failed to delete session:", error);
         res.status(500).json({ error: "Failed to delete session" });
+    }
+});
+
+// Games zoeken via de RAWG API
+app.get("/rawg/search", async (req, res) => {
+    try {
+        const search = req.query.search;
+
+        // Controleren of een zoekterm werd opgegeven
+        if (typeof search !== "string" || search.trim() === "") {
+            res.status(400).json({
+                error: "A search term is required"
+            });
+            return;
+        }
+
+        // API-key ophalen uit de omgevingsvariabelen
+        const apiKey = process.env.RAWG_API_KEY;
+
+        if (!apiKey) {
+            res.status(500).json({
+                error: "RAWG API key is not configured"
+            });
+            return;
+        }
+
+        // Zoekopdracht voorbereiden
+        const parameters = new URLSearchParams({
+            key: apiKey,
+            search: search.trim(),
+            page_size: "12"
+        });
+
+        const response = await fetch(
+            `https://api.rawg.io/api/games?${parameters}`
+        );
+
+        // Controleren of RAWG de aanvraag accepteerde
+        if (!response.ok) {
+            console.error("RAWG API returned status:", response.status);
+
+            res.status(502).json({
+                error: "Could not retrieve games from RAWG"
+            });
+            return;
+        }
+
+        const data = await response.json() as RawgSearchResponse;
+
+        // Alleen de gegevens terugsturen die onze frontend nodig heeft
+        res.json(data.results.map(game => ({
+            id: game.id,
+            name: game.name,
+            background_image: game.background_image,
+            released: game.released
+        })));
+
+    } catch (error) {
+        console.error("RAWG search failed:", error);
+
+        res.status(500).json({
+            error: "An error occurred while searching for games"
+        });
     }
 });
 
