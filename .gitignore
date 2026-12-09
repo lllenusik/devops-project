@@ -11,3 +11,10 @@ node_modules/
 # Generated build files
 dist/
 **/dist/
+
+# Backrest configuration and sensitive data
+backrest/data/
+backrest/config/
+backrest/cache/
+backrest/tmp/
+backrest/repository/
