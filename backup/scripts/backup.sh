@@ -1,3 +1,4 @@
+
 #!/bin/bash
 
 # Ga naar de hoofdmap van het DevOps-project
@@ -9,13 +10,43 @@ TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 # Map waarin de backups worden opgeslagen
 BACKUP_DIR="backup"
 
+# Status van containers bijhouden
+KUMA_STOPPED=0
+NEXTCLOUD_STOPPED=0
+
+# Containers opnieuw starten wanneer het script eindigt
+restart_services() {
+    if [ "$NEXTCLOUD_STOPPED" -eq 1 ]; then
+        echo "Nextcloud opnieuw starten..."
+        docker compose --env-file .env start nextcloud
+    fi
+
+    if [ "$KUMA_STOPPED" -eq 1 ]; then
+        echo "Uptime Kuma opnieuw starten..."
+        docker compose --env-file .env start uptime-kuma
+    fi
+}
+
+trap restart_services EXIT
+
+echo ""
+echo "Nextcloud tijdelijk stoppen..."
+
+if docker compose --env-file .env stop nextcloud; then
+    NEXTCLOUD_STOPPED=1
+    echo "Nextcloud succesvol gestopt."
+else
+    echo "FOUT: Nextcloud kon niet gestopt worden!"
+    exit 1
+fi
+
 echo "=================================="
 echo "DevOps project backup gestart"
 echo "Datum: $(date)"
 echo "=================================="
 
 echo ""
-echo "[1/4] PostgreSQL backup maken..."
+echo "[1/5] PostgreSQL backup maken..."
 
 if docker exec database pg_dumpall -U devops > "$BACKUP_DIR/postgres-$TIMESTAMP.sql"; then
     echo "PostgreSQL backup succesvol aangemaakt."
@@ -24,8 +55,9 @@ else
     rm -f "$BACKUP_DIR/postgres-$TIMESTAMP.sql"
     exit 1
 fi
+
 echo ""
-echo "[2/4] Authentik volumes back-uppen..."
+echo "[2/5] Authentik volumes back-uppen..."
 
 for VOLUME in authentik_media authentik_templates; do
     echo "Backup maken van volume: $VOLUME"
@@ -43,20 +75,8 @@ for VOLUME in authentik_media authentik_templates; do
     fi
 done
 
-# Bij een fout Uptime Kuma opnieuw starten als het gestopt was
-KUMA_STOPPED=0
-
-restart_uptime_kuma() {
-    if [ "$KUMA_STOPPED" -eq 1 ]; then
-        echo "Uptime Kuma opnieuw starten..."
-        docker compose --env-file .env start uptime-kuma
-    fi
-}
-
-trap restart_uptime_kuma EXIT
-
 echo ""
-echo "[3/4] Uptime Kuma back-uppen..."
+echo "[3/5] Uptime Kuma back-uppen..."
 
 if docker compose --env-file .env stop uptime-kuma; then
     KUMA_STOPPED=1
@@ -86,13 +106,37 @@ else
 fi
 
 echo ""
-echo "[4/4] Oude backups opruimen..."
+echo "[4/5] Nextcloud back-uppen..."
+
+if MSYS_NO_PATHCONV=1 docker run --rm \
+    -v devops-project_nextcloud_html:/source:ro \
+    -v "$(pwd -W)/$BACKUP_DIR:/backup" \
+    alpine:3.22 \
+    tar -czf "/backup/nextcloud_html-$TIMESTAMP.tar.gz" -C /source .; then
+
+    echo "Nextcloud volume succesvol geback-upt."
+else
+    echo "FOUT: Nextcloud backup mislukt!"
+    exit 1
+fi
+
+if docker compose --env-file .env start nextcloud; then
+    NEXTCLOUD_STOPPED=0
+    echo "Nextcloud opnieuw gestart."
+else
+    echo "FOUT: Nextcloud kon niet opnieuw gestart worden!"
+    exit 1
+fi
+
+echo ""
+echo "[5/5] Oude backups opruimen..."
 
 find "$BACKUP_DIR" -type f \
     \( -name "postgres-*.sql" \
     -o -name "authentik_media-*.tar.gz" \
     -o -name "authentik_templates-*.tar.gz" \
-    -o -name "uptime_kuma-*.tar.gz" \) \
+    -o -name "uptime_kuma-*.tar.gz" \
+    -o -name "nextcloud_html-*.tar.gz" \) \
     -mtime +14 -delete
 
 echo "Backups ouder dan 14 dagen zijn opgeruimd."
