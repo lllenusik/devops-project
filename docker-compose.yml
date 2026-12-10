@@ -6,3 +6,4 @@ include:
   - ./website/docker-compose.yml
   - ./monitoring/docker-compose.yml
   - ./backrest/docker-compose.yml
+  - ./nextcloud/docker-compose.yml
