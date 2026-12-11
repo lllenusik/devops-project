@@ -14,6 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d:ro
+      - ../app/backend/database/schema.sql:/docker-entrypoint-initdb.d/02-game-tracker-schema.sql:ro
 
     networks:
       - backend
