@@ -7,7 +7,7 @@ services:
 
     environment:
       AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
-      AUTHENTIK_WEB__BASE_URL: http://auth.localhost
+      AUTHENTIK_WEB__BASE_URL: https://auth.olena-husieva.dev
       AUTHENTIK_POSTGRESQL__HOST: database
       AUTHENTIK_POSTGRESQL__PORT: 5432
       AUTHENTIK_POSTGRESQL__NAME: authentik
@@ -21,11 +21,20 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.routers.authentik.rule=Host(`auth.localhost`)"
-      - "traefik.http.routers.authentik.entrypoints=web"
+
+      - "traefik.http.routers.authentik.rule=Host(`auth.olena-husieva.dev`)"
+      - "traefik.http.routers.authentik.entrypoints=websecure"
+      - "traefik.http.routers.authentik.tls=true"
+      - "traefik.http.routers.authentik.tls.certresolver=letsencrypt"
+
       - "traefik.http.services.authentik.loadbalancer.server.port=9000"
-      - "traefik.http.routers.website-outpost.rule=Host(`info.localhost`) && PathPrefix(`/outpost.goauthentik.io/`)"
+
+      - "traefik.http.routers.website-outpost.rule=Host(`www.olena-husieva.dev`) && PathPrefix(`/outpost.goauthentik.io/`)"
       - "traefik.http.routers.website-outpost.priority=100"
+      - "traefik.http.routers.website-outpost.entrypoints=websecure"
+      - "traefik.http.routers.website-outpost.tls=true"
+      - "traefik.http.routers.website-outpost.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.website-outpost.service=authentik"
 
     networks:
       - proxy

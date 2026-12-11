@@ -24,8 +24,10 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.routers.backrest.rule=Host(`backrest.localhost`)"
-      - "traefik.http.routers.backrest.entrypoints=web"
+      - "traefik.http.routers.backrest.rule=Host(`backrest.olena-husieva.dev`)"
+      - "traefik.http.routers.backrest.entrypoints=websecure"
+      - "traefik.http.routers.backrest.tls=true"
+      - "traefik.http.routers.backrest.tls.certresolver=letsencrypt"
       - "traefik.http.services.backrest.loadbalancer.server.port=9898"
 
     networks:

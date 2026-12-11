@@ -15,13 +15,21 @@ services:
     labels: 
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.routers.game-tracker.rule=Host(`games.localhost`)"
-      - "traefik.http.routers.game-tracker.entrypoints=web"
+
+      - "traefik.http.routers.game-tracker.rule=Host(`games.olena-husieva.dev`)"
+      - "traefik.http.routers.game-tracker.entrypoints=websecure"
+      - "traefik.http.routers.game-tracker.tls=true"
+      - "traefik.http.routers.game-tracker.tls.certresolver=letsencrypt"
       - "traefik.http.services.game-tracker.loadbalancer.server.port=3000"
-      - "traefik.http.routers.game-api.rule=Host(`tracker.localhost`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.game-api.entrypoints=web"
+
+      - "traefik.http.routers.game-api.rule=Host(`tracker.olena-husieva.dev`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.game-api.entrypoints=websecure"
+      - "traefik.http.routers.game-api.tls=true"
+      - "traefik.http.routers.game-api.tls.certresolver=letsencrypt"
       - "traefik.http.routers.game-api.middlewares=game-api-strip"
+
       - "traefik.http.middlewares.game-api-strip.stripprefix.prefixes=/api"
+
       - "traefik.http.routers.game-api.priority=100"
 
     networks:
@@ -40,8 +48,10 @@ services:
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.game-frontend.rule=Host(`tracker.localhost`)"
-      - "traefik.http.routers.game-frontend.entrypoints=web"
+      - "traefik.http.routers.game-frontend.rule=Host(`tracker.olena-husieva.dev`)"
+      - "traefik.http.routers.game-frontend.entrypoints=websecure"
+      - "traefik.http.routers.game-frontend.tls=true"
+      - "traefik.http.routers.game-frontend.tls.certresolver=letsencrypt"
       - "traefik.http.services.game-frontend.loadbalancer.server.port=80"
     networks:
       - proxy
