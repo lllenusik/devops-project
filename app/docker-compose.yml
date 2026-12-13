@@ -1,4 +1,4 @@
-services: 
+services:
   backend:
     build:
       context: ./backend
@@ -7,30 +7,26 @@ services:
     container_name: game-tracker-backend
     restart: unless-stopped
 
-    environment: 
+    environment:
       DB_PASSWORD: ${DB_PASSWORD}
       RAWG_API_KEY: ${RAWG_API_KEY}
       NODE_ENV: production
 
-    labels: 
+    labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
 
-      - "traefik.http.routers.game-tracker.rule=Host(`games.olena-husieva.dev`)"
-      - "traefik.http.routers.game-tracker.entrypoints=websecure"
-      - "traefik.http.routers.game-tracker.tls=true"
-      - "traefik.http.routers.game-tracker.tls.certresolver=letsencrypt"
       - "traefik.http.services.game-tracker.loadbalancer.server.port=3000"
 
       - "traefik.http.routers.game-api.rule=Host(`tracker.olena-husieva.dev`) && PathPrefix(`/api`)"
       - "traefik.http.routers.game-api.entrypoints=websecure"
       - "traefik.http.routers.game-api.tls=true"
       - "traefik.http.routers.game-api.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.game-api.middlewares=game-api-strip"
+      - "traefik.http.routers.game-api.service=game-tracker"
+      - "traefik.http.routers.game-api.middlewares=authentik@docker,game-api-strip@docker"
+      - "traefik.http.routers.game-api.priority=100"
 
       - "traefik.http.middlewares.game-api-strip.stripprefix.prefixes=/api"
-
-      - "traefik.http.routers.game-api.priority=100"
 
     networks:
       - proxy
@@ -46,15 +42,20 @@ services:
     image: game-tracker-frontend:1.0
     container_name: game-tracker-frontend
     restart: unless-stopped
+
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.game-frontend.rule=Host(`tracker.olena-husieva.dev`)"
       - "traefik.http.routers.game-frontend.entrypoints=websecure"
       - "traefik.http.routers.game-frontend.tls=true"
       - "traefik.http.routers.game-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.game-frontend.middlewares=authentik@docker"
       - "traefik.http.services.game-frontend.loadbalancer.server.port=80"
+
     networks:
       - proxy
+
     depends_on:
       - backend
 
