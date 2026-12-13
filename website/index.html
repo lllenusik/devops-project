@@ -313,6 +313,9 @@
             <a href="#applications">▣ &nbsp; Applications</a>
             <a href="#infrastructure">⚙ &nbsp; Infrastructure</a>
             <a href="#database">▤ &nbsp; Database</a>
+            <a href="#architecture">⌘ &nbsp; Architecture</a>
+            <a href="#security">🔒 &nbsp; Security</a>
+            <a href="#backups">💾 &nbsp; Backups</a>
         </nav>
 
         <div class="sidebar-note">
@@ -450,6 +453,171 @@
             </div>
         </section>
 
+        <section id="architecture">
+            <h2 class="section-heading">
+                <span>⌘</span> Architecture
+            </h2>
+
+            <div class="cards">
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🌐</div>
+                        <h3>Internet & HTTPS</h3>
+                    </div>
+                    <p>
+                        Publiek inkomend verkeer komt binnen via poorten 80 en 443.
+                        HTTP-verkeer wordt doorgestuurd naar HTTPS.
+                        Let's Encrypt verzorgt de TLS-certificaten.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔀</div>
+                        <h3>Reverse Proxy</h3>
+                    </div>
+                    <p>
+                        Traefik ontvangt het webverkeer en routeert verzoeken
+                        op basis van de domeinnaam naar de juiste Docker-container.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔗</div>
+                        <h3>Proxy Network</h3>
+                    </div>
+                    <p>
+                        Het proxy-netwerk verbindt Traefik met de webservices
+                        die via HTTPS bereikbaar moeten zijn.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔒</div>
+                        <h3>Backend Network</h3>
+                    </div>
+                    <p>
+                        Het backend-netwerk verzorgt interne communicatie
+                        tussen applicaties en de database. PostgreSQL is
+                        uitsluitend op dit netwerk aangesloten.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <section id="security">
+            <h2 class="section-heading">
+                <span>🔒</span> Security
+            </h2>
+
+            <div class="cards">
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔐</div>
+                        <h3>Authenticatie</h3>
+                    </div>
+                    <p>
+                        Authentik verzorgt centrale authenticatie voor de
+                        beveiligde website. Nextcloud, Backrest en Uptime Kuma
+                        hebben daarnaast hun eigen login.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🛡️</div>
+                        <h3>Netwerkisolatie</h3>
+                    </div>
+                    <p>
+                        PostgreSQL is niet rechtstreeks publiek bereikbaar.
+                        De database is alleen beschikbaar via het interne
+                        Docker-backendnetwerk.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🖥️</div>
+                        <h3>Firewall & SSH</h3>
+                    </div>
+                    <p>
+                        Azure Network Security Groups en UFW beperken
+                        inkomend verkeer. SSH gebruikt sleutelgebaseerde
+                        authenticatie; wachtwoordlogin is uitgeschakeld.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔑</div>
+                        <h3>Secrets</h3>
+                    </div>
+                    <p>
+                        Gevoelige configuratie en wachtwoorden worden
+                        buiten de Git-repository gehouden en niet als
+                        gewone broncode gedeeld.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <section id="backups">
+            <h2 class="section-heading">
+                <span>💾</span> Backup Strategy
+            </h2>
+
+            <div class="cards">
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">⏰</div>
+                        <h3>Automatische back-ups</h3>
+                    </div>
+                    <p>
+                        Een dagelijks cron-job voert het back-upscript uit.
+                        Het script maakt PostgreSQL-dumps en archieven
+                        van geselecteerde Docker-volumes.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">📦</div>
+                        <h3>Backrest & Restic</h3>
+                    </div>
+                    <p>
+                        Backrest biedt een webinterface voor Restic.
+                        Back-ups worden als snapshots bijgehouden en
+                        volgens een retentiebeleid bewaard.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">♻️</div>
+                        <h3>Restore test</h3>
+                    </div>
+                    <p>
+                        Een hersteltest werd uitgevoerd door een bestand
+                        uit een Backrest-snapshot terug te zetten en
+                        de herstelde inhoud te controleren.
+                    </p>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">📅</div>
+                        <h3>Retentie</h3>
+                    </div>
+                    <p>
+                        Het Backrest-retentiebeleid bewaart 7 dagelijkse,
+                        4 wekelijkse en 6 maandelijkse snapshots.
+                    </p>
+                </article>
+            </div>
+        </section>
+
         <footer>
             <p>Made with care 🌿 · DevOps Project · 2026</p>
         </footer>
@@ -467,5 +635,6 @@
         link.rel = "noopener noreferrer";
     });
 </script>
-</body>
+</body>  
 </html>
+
