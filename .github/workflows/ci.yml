@@ -37,3 +37,17 @@ jobs:
       - name: Build application
         working-directory: app/${{ matrix.component }}
         run: npm run build
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Deploy Game Tracker
+        run: |
+          docker compose --env-file /home/azureuser/devops-project/.env build backend frontend
+          docker compose --env-file /home/azureuser/devops-project/.env up -d --no-deps backend frontend
