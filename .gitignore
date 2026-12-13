@@ -18,8 +18,13 @@ backrest/config/
 backrest/cache/
 backrest/tmp/
 backrest/repository/
+
 # Local environment files
 env
 
 # Backup logs
 backup/*.log
+
+# Migratiebestanden en lokale reservekopieën
+backup/migration/
+website/index.html.backup

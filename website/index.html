@@ -1,13 +1,471 @@
-
 <!DOCTYPE html>
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DevOps Project</title>
+    <title>DevOps Control Panel</title>
+
+    <style>
+        :root {
+            --background: #101b16;
+            --panel: #192720;
+            --panel-light: #22342a;
+            --green: #9baa75;
+            --green-dark: #647b53;
+            --cream: #eee3c9;
+            --muted: #b6b49e;
+            --border: #354638;
+            --gold: #c9a878;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background:
+                radial-gradient(ellipse at top left, #293d2d 0%, transparent 40%),
+                var(--background);
+            color: var(--cream);
+            font-family: Georgia, "Times New Roman", serif;
+            min-height: 100vh;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            min-height: 100vh;
+        }
+
+        aside {
+            background: rgba(15, 27, 21, 0.9);
+            border-right: 1px solid var(--border);
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 42px;
+        }
+
+        .brand-icon {
+            font-size: 38px;
+            margin-bottom: 10px;
+        }
+
+        .brand h2 {
+            font-size: 23px;
+            color: var(--cream);
+        }
+
+        .brand p {
+            color: var(--green);
+            font-size: 12px;
+            margin-top: 7px;
+            letter-spacing: 2px;
+        }
+
+        .nav-label {
+            color: var(--green);
+            font-size: 11px;
+            letter-spacing: 2px;
+            margin: 18px 10px 12px;
+            text-transform: uppercase;
+        }
+
+        nav {
+            display: grid;
+            gap: 7px;
+        }
+
+        nav a {
+            padding: 12px;
+            border-radius: 9px;
+            color: var(--muted);
+            transition: 0.2s;
+        }
+
+        nav a:hover {
+            background: var(--panel-light);
+            color: var(--cream);
+        }
+
+        .sidebar-note {
+            margin-top: auto;
+            padding: 18px 12px;
+            text-align: center;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--green);
+            line-height: 1.6;
+            font-style: italic;
+        }
+
+        main {
+            padding: 35px;
+            max-width: 1250px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        header {
+            padding: 38px;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            background:
+                linear-gradient(110deg, rgba(20, 38, 27, .96), rgba(38, 54, 37, .82));
+            margin-bottom: 35px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::after {
+            content: "🌿";
+            position: absolute;
+            right: 35px;
+            bottom: 5px;
+            font-size: 100px;
+            opacity: 0.2;
+        }
+
+        .eyebrow {
+            color: var(--green);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            font-size: 11px;
+            margin-bottom: 14px;
+        }
+
+        header h1 {
+            font-size: clamp(32px, 5vw, 48px);
+            margin-bottom: 12px;
+        }
+
+        header p {
+            color: var(--muted);
+            line-height: 1.7;
+            max-width: 600px;
+        }
+
+        .section-heading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 30px 0 17px;
+            font-size: 23px;
+        }
+
+        .section-heading span {
+            color: var(--green);
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 22px;
+            transition: transform 0.2s, border-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            min-height: 185px;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: var(--green-dark);
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            margin-bottom: 15px;
+        }
+
+        .card-icon {
+            width: 43px;
+            height: 43px;
+            display: grid;
+            place-items: center;
+            background: var(--panel-light);
+            border-radius: 11px;
+            font-size: 22px;
+        }
+
+        .card h3 {
+            font-size: 19px;
+        }
+
+        .card p {
+            color: var(--muted);
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 18px;
+        }
+
+        .card-link {
+            color: var(--green);
+            font-size: 13px;
+            margin-top: auto;
+        }
+
+        .card-link:hover {
+            color: var(--gold);
+        }
+
+        .internal {
+            border-style: dashed;
+        }
+
+        .internal-label {
+            display: inline-block;
+            width: fit-content;
+            color: var(--gold);
+            border: 1px solid #806c4d;
+            border-radius: 20px;
+            padding: 5px 10px;
+            font-size: 11px;
+            margin-top: auto;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 12px;
+            margin: 45px 0 15px;
+        }
+
+        @media (max-width: 750px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            aside {
+                padding: 18px;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .brand {
+                margin-bottom: 15px;
+            }
+
+            nav {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .nav-label,
+            .sidebar-note {
+                display: none;
+            }
+
+            main {
+                padding: 20px;
+            }
+
+            header {
+                padding: 27px 22px;
+            }
+
+            header::after {
+                font-size: 65px;
+                right: 12px;
+            }
+
+            .cards {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
+
 <body>
-    <h1>Welkom op mijn DevOps-project!</h1>
-    <p>Deze website wordt gehost met Nginx en bereikbaar gemaakt via Traefik.</p>
+<div class="layout">
+
+    <aside>
+        <div class="brand">
+            <div class="brand-icon">🌱</div>
+            <h2>DevOps Garden</h2>
+            <p>SELF-HOSTED SYSTEM</p>
+        </div>
+
+        <div class="nav-label">Navigation</div>
+        <nav>
+            <a href="#home">⌂ &nbsp; Home</a>
+            <a href="#applications">▣ &nbsp; Applications</a>
+            <a href="#infrastructure">⚙ &nbsp; Infrastructure</a>
+            <a href="#database">▤ &nbsp; Database</a>
+        </nav>
+
+        <div class="sidebar-note">
+            Growing a little<br>
+            digital garden 🌿
+        </div>
+    </aside>
+
+    <main>
+        <header id="home">
+            <div class="eyebrow">Welcome to my workspace</div>
+            <h1>DevOps Control Panel</h1>
+            <p>
+                Een centraal overzicht van mijn self-hosted infrastructuur.
+                Beheer applicaties, controleer diensten en ontdek de verschillende
+                onderdelen van mijn DevOps-project.
+            </p>
+        </header>
+
+        <section id="applications">
+            <h2 class="section-heading">
+                <span>✿</span> Applications
+            </h2>
+
+            <div class="cards">
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🎮</div>
+                        <h3>Game Tracker</h3>
+                    </div>
+                    <p>
+                        Beheer je gamecollectie, volg je speelvoortgang
+                        en ontdek nieuwe games.
+                    </p>
+                    <a class="card-link" data-subdomain="tracker">
+                        Open Game Tracker ↗
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">☁️</div>
+                        <h3>Nextcloud</h3>
+                    </div>
+                    <p>
+                        Persoonlijke bestandsopslag en een centrale
+                        omgeving voor bestanden.
+                    </p>
+                    <a class="card-link" data-subdomain="cloud">
+                        Open Nextcloud ↗
+                    </a>
+                </article>
+            </div>
+        </section>
+
+        <section id="infrastructure">
+            <h2 class="section-heading">
+                <span>❧</span> Infrastructure
+            </h2>
+
+            <div class="cards">
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔐</div>
+                        <h3>Authentik</h3>
+                    </div>
+                    <p>
+                        Centrale authenticatie en toegangscontrole
+                        voor beveiligde applicaties.
+                    </p>
+                    <a class="card-link" data-subdomain="auth">
+                        Open Authentik ↗
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">📊</div>
+                        <h3>Uptime Kuma</h3>
+                    </div>
+                    <p>
+                        Controleer de beschikbaarheid en status
+                        van de gemonitorde diensten.
+                    </p>
+                    <a class="card-link" data-subdomain="status">
+                        Open monitoring ↗
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">💾</div>
+                        <h3>Backrest</h3>
+                    </div>
+                    <p>
+                        Beheer en controleer de back-ups
+                        van de infrastructuur.
+                    </p>
+                    <a class="card-link" data-subdomain="backrest">
+                        Open Backrest ↗
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-top">
+                        <div class="card-icon">🔀</div>
+                        <h3>Traefik</h3>
+                    </div>
+                    <p>
+                        Reverse proxy die het inkomende verkeer
+                        naar de juiste diensten routeert en HTTPS verzorgt.
+                    </p>
+                    <span class="internal-label">Interne infrastructuur</span>
+                </article>
+            </div>
+        </section>
+
+        <section id="database">
+            <h2 class="section-heading">
+                <span>▤</span> Database
+            </h2>
+
+            <div class="cards">
+                <article class="card internal">
+                    <div class="card-top">
+                        <div class="card-icon">🗄️</div>
+                        <h3>PostgreSQL</h3>
+                    </div>
+                    <p>
+                        Centrale relationele database voor de applicaties
+                        en ondersteunende diensten.
+                    </p>
+                    <span class="internal-label">Intern netwerk – niet publiek bereikbaar</span>
+                </article>
+            </div>
+        </section>
+
+        <footer>
+            <p>Made with care 🌿 · DevOps Project · 2026</p>
+        </footer>
+    </main>
+</div>
+
+<script>
+    // Vervang dit door je eigen domeinnaam.
+    const domain = window.location.hostname.replace(/^www\./, "");
+
+    document.querySelectorAll("[data-subdomain]").forEach(link => {
+        const subdomain = link.dataset.subdomain;
+        link.href = `https://${subdomain}.${domain}`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+    });
+</script>
 </body>
 </html>
