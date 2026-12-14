@@ -2,7 +2,7 @@
 
 ## 1. Doel
 
-Voor dit DevOps-project werd een backupscript ontwikkeld om belangrijke gegevens van de Docker-omgeving veilig te bewaren. Zo kunnen databases en configuratiegegevens hersteld worden wanneer er gegevens verloren gaan.
+Voor dit DevOps-project werd een backupscript ontwikkeld om belangrijke gegevens van de Docker-omgeving te bewaren en gegevensverlies te beperken.
 
 ## 2. Wat wordt geback-upt?
 
@@ -10,41 +10,39 @@ Het script `backup/scripts/backup.sh` maakt backups van:
 
 - **PostgreSQL:** alle databases en gebruikersrollen via `pg_dumpall`.
 - **Authentik:** de volumes `authentik_media` en `authentik_templates`.
-- **Uptime Kuma:** de configuratie en SQLite-database.
+- **Uptime Kuma:** configuratie en SQLite-database.
+- **Nextcloud:** de bestanden en configuratie in het Nextcloud-volume.
+- **Traefik:** de opgeslagen TLS-certificaten.
 
-De backupbestanden worden opgeslagen in de map `backup/` en krijgen automatisch een datum- en tijdstempel. Backups ouder dan 14 dagen worden automatisch opgeruimd.
+De backupbestanden krijgen automatisch een datum- en tijdstempel. Backups ouder dan 14 dagen worden automatisch verwijderd.
 
-## 3. Backup uitvoeren
+## 3. Automatische uitvoering
 
-Het script wordt vanuit de hoofdmap van het project uitgevoerd met:
+Het script wordt dagelijks uitgevoerd via cron op de Linux-server.
 
-```bash
-bash backup/scripts/backup.sh
-```
+De geplande uitvoering gebeurt om 21:00 UTC.
 
-Tijdens de backup wordt Uptime Kuma tijdelijk gestopt om de gegevens consistent te archiveren. Daarna wordt de container opnieuw gestart.
+## 4. Backup uitvoeren
 
-## 4. Restoretests
+Een backup kan ook manueel vanuit de hoofdmap van het project gestart worden:
 
-Op 6 december 2026 werden twee restoretests uitgevoerd.
+    bash backup/scripts/backup.sh
 
-**PostgreSQL**
+Tijdens de backup worden Nextcloud en Uptime Kuma tijdelijk gestopt om consistente gegevens te archiveren. Daarna worden de services opnieuw gestart.
 
-De databasebackup werd hersteld in een tijdelijke PostgreSQL-container. De databases en gebruikersrollen waren aanwezig. Ook de tabel `studenten` en de opgeslagen gegevens konden succesvol opgevraagd worden.
+## 5. Restoretests
 
-**Uptime Kuma**
+Er werden restoretests uitgevoerd voor PostgreSQL en Uptime Kuma.
 
-De backup werd uitgepakt in een tijdelijk Docker-volume. De SQLite-database gaf bij de integriteitscontrole `ok` terug. Ook de configuratie van alle vijf monitors was aanwezig.
+- **PostgreSQL:** de databasebackup werd hersteld in een tijdelijke PostgreSQL-container. De databases, gebruikersrollen en opgeslagen gegevens konden gecontroleerd worden.
+- **Uptime Kuma:** de backup werd uitgepakt in een tijdelijk Docker-volume. De SQLite-integriteitscontrole gaf `ok` terug en de configuratie van de vijf monitors was aanwezig.
 
-De gegevensintegriteit werd gecontroleerd, maar een volledige herstart van Uptime Kuma vanuit het herstelde volume werd nog niet getest.
+Een volledige hersteltest van alle services werd nog niet uitgevoerd.
 
-## 5. Beveiliging en toekomstige verbeteringen
+## 6. Beveiliging en beperkingen
 
-De daadwerkelijke backupbestanden worden niet naar GitHub gepusht, omdat ze gevoelige gegevens kunnen bevatten. Hiervoor worden de bestandstypes `.sql` en `.tar.gz` uitgesloten via `.gitignore`.
+De backupbestanden worden niet opgenomen in de GitHub-repository omdat ze gevoelige gegevens kunnen bevatten.
 
-De backups worden momenteel lokaal opgeslagen. Bij de overstap naar een VPS willen we de volgende verbeteringen uitvoeren:
+De backupmap heeft beperkte toegangsrechten. SQL-bestanden en archieven worden met beperkte bestandsrechten opgeslagen.
 
-- Backups automatisch laten uitvoeren via een Linux-planning (cron).
-- Een externe opslaglocatie voorzien.
-- Het backupscript aanpassen aan Linux.
-- Regelmatig volledige restoretests uitvoeren.
+De backups worden op dezelfde server bewaard. Bij verlies van de volledige server kunnen deze backups dus eveneens verloren gaan. Externe opslag en encryptie zijn mogelijke verbeteringen.
